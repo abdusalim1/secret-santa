@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Secret Santa 🎁</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    font-family:Arial, sans-serif;
+    min-height:100vh;
+    background:linear-gradient(180deg,#0f2027,#203a43,#2c5364);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    overflow:hidden;
+    color:#fff;
+}
+
+/* ❄️ СНЕГ */
+.snow{
+    position:fixed;
+    top:-10px;
+    color:white;
+    animation:fall linear infinite;
+    user-select:none;
+}
+@keyframes fall{
+    to{transform:translateY(110vh)}
+}
+
+.card{
+    background:rgba(255,255,255,0.12);
+    backdrop-filter:blur(10px);
+    padding:20px;
+    border-radius:18px;
+    width:100%;
+    max-width:380px;
+    text-align:center;
+    box-shadow:0 15px 35px rgba(0,0,0,.4);
+}
+
+h1{margin:0 0 10px}
+
+select,input,button{
+    width:100%;
+    margin-top:12px;
+    padding:14px;
+    font-size:16px;
+    border-radius:10px;
+    border:none;
+}
+
+input,select{
+    outline:none;
+}
+
+button{
+    background:#ff4e50;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+button:active{
+    transform:scale(.97);
+}
+
+/* ✨ РЕЗУЛЬТАТ */
+.result{
+    margin-top:18px;
+    font-size:18px;
+    font-weight:bold;
+    opacity:0;
+    transform:translateY(10px);
+    transition:.5s;
+}
+.result.show{
+    opacity:1;
+    transform:translateY(0);
+}
+
+/* 📱 МОБИЛЬНАЯ ВЕРСИЯ */
+@media (max-width:480px){
+    .card{
+        margin:15px;
+        padding:18px;
+    }
+    h1{font-size:22px}
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+    <h1 id="title">Тайный Санта 🎁</h1>
+
+    <select id="lang">
+        <option value="ru">Русский</option>
+        <option value="uz">O‘zbekcha</option>
+        <option value="en">English</option>
+    </select>
+
+    <input id="name" placeholder="Введите ваше имя">
+
+    <!-- ❗ КНОПКА ТОЧНО РАБОТАЕТ -->
+    <button id="checkBtn">Узнать</button>
+
+    <div class="result" id="result"></div>
+</div>
+
+<script>
+/* ❄️ СНЕГ */
+for(let i=0;i<35;i++){
+    const s=document.createElement("div");
+    s.className="snow";
+    s.innerText="❄";
+    s.style.left=Math.random()*100+"vw";
+    s.style.fontSize=12+Math.random()*18+"px";
+    s.style.animationDuration=4+Math.random()*6+"s";
+    document.body.appendChild(s);
+}
+
+/* 🔤 НОРМАЛИЗАЦИЯ */
+const norm = s => s.trim().toLowerCase();
+
+/* ✏️ СПИСОК УЧЕНИКОВ — МЕНЯЙ ТОЛЬКО ТУТ */
+const studentsRaw = [
+    "Алина",
+    "Давид",
+    "Малика",
+    "Азамат",
+    "София",
+    "Ильяс"
+];
+
+const students = studentsRaw.map(norm);
+
+/* 🔀 ПЕРЕМЕШИВАНИЕ */
+function shuffle(a){
+    return [...a].sort(()=>Math.random()-0.5);
+}
+
+/* 🎁 ГЕНЕРАЦИЯ ПАР (СТАБИЛЬНО) */
+let data = JSON.parse(localStorage.getItem("santa_data"));
+let pairs = {};
+
+if(!data || JSON.stringify(data.students)!==JSON.stringify(students)){
+    const mixed = shuffle(students);
+    for(let i=0;i<mixed.length;i++){
+        pairs[mixed[i]] = mixed[(i+1)%mixed.length];
+    }
+    localStorage.setItem("santa_data", JSON.stringify({students,pairs}));
+}else{
+    pairs = data.pairs;
+}
+
+/* 🌍 ЯЗЫКИ */
+const text={
+ru:{
+    title:"Тайный Санта 🎁",
+    ph:"Введите ваше имя",
+    btn:"Узнать",
+    no:"❌ Вас нет в списке",
+    used:"🔒 Вы уже посмотрели результат",
+    res:x=>"🎉 Вы дарите подарок: "+x
+},
+uz:{
+    title:"Yashirin Santa 🎁",
+    ph:"Ismingizni kiriting",
+    btn:"Bilish",
+    no:"❌ Siz ro‘yxatda yo‘qsiz",
+    used:"🔒 Siz allaqachon ko‘rgansiz",
+    res:x=>"🎉 Siz sovg‘a berasiz: "+x
+},
+en:{
+    title:"Secret Santa 🎁",
+    ph:"Enter your name",
+    btn:"Check",
+    no:"❌ Your name is not in the list",
+    used:"🔒 You already checked",
+    res:x=>"🎉 You give a gift to: "+x
+}
+};
+
+const langSel=document.getElementById("lang");
+const nameInp=document.getElementById("name");
+const result=document.getElementById("result");
+const btn=document.getElementById("checkBtn");
+
+function applyLang(){
+    const l=text[langSel.value];
+    title.innerText=l.title;
+    nameInp.placeholder=l.ph;
+    btn.innerText=l.btn;
+    result.innerText="";
+    result.classList.remove("show");
+}
+langSel.onchange=applyLang;
+applyLang();
+
+/* ✅ КНОПКА УЗНАТЬ — РАБОТАЕТ */
+btn.onclick=()=>{
+    const l=text[langSel.value];
+    const key=norm(nameInp.value);
+
+    if(!key) return;
+
+    if(localStorage.getItem("viewed_"+key)){
+        result.innerText=l.used;
+    }else if(pairs[key]){
+        result.innerText=l.res(pairs[key]);
+        localStorage.setItem("viewed_"+key,"1");
+    }else{
+        result.innerText=l.no;
+    }
+    result.classList.add("show");
+};
+</script>
+
+</body>
+</html>
